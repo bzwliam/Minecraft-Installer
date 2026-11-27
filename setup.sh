@@ -110,7 +110,7 @@ case "$TYPE" in
         DATA="$(fetch "$API/versions/$VERSION/builds")"
 
         URL="$(jq -er \
-            'first(.[] | select(.channel == "STABLE") |
+            'first(.[] | select(.channel == "STABLE" or .channel == "RECOMMENDED") |
             .downloads."server:default".url) // empty' <<< "$DATA")"
         ;;
 
