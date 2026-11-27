@@ -99,19 +99,35 @@ case "$TYPE" in
         URL="$(jq -er '.downloads.server.url' <<< "$DATA")"
         ;;
 
-    paper|folia|velocity)
+        paper|folia|velocity)
         API="https://fill.papermc.io/v3/projects/$TYPE"
 
+        URL=""
+
         if [[ "$VERSION" == "latest" ]]; then
-            VERSION="$(fetch "$API" | jq -er \
-                '[.versions[][] | if type == "string" then . else .id end][0]')"
+            VERSIONS="$(fetch "$API" | jq -r \
+                '.versions[][]' | sort -Vr)"
+        else
+            VERSIONS="$VERSION"
         fi
 
-        DATA="$(fetch "$API/versions/$VERSION/builds")"
+        for V in $VERSIONS; do
+            DATA="$(fetch "$API/versions/$V/builds")" || continue
 
-        URL="$(jq -er \
-            'first(.[] | select(.channel == "STABLE" or .channel == "RECOMMENDED") |
-            .downloads."server:default".url) // empty' <<< "$DATA")"
+            URL="$(jq -r '
+                [.[] | select(
+                    .channel == "STABLE" or
+                    .channel == "RECOMMENDED"
+                )][0].downloads."server:default".url // empty
+            ' <<< "$DATA")" || continue
+
+            if [[ "$URL" == https://* ]]; then
+                VERSION="$V"
+                break
+            fi
+        done
+
+        [[ -n "$URL" ]] || error "No stable build found."
         ;;
 
     purpur)
